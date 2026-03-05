@@ -1,0 +1,906 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VGU Campus Map – Red & White Edition</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+:root {
+  --bg:#fff5f5; --panel:#ffffff; --panel2:#fff0f0; --border:#ffd0d0;
+  --primary:#d32f2f; --pglow:rgba(211,47,47,.18); --accent:#b71c1c;
+  --green:#c62828; --yellow:#e53935; --cyan:#e53935; --purple:#c62828;
+  --text:#1a0000; --sub:#8b3030; --dim:#c0a0a0;
+  --r:12px; --rs:8px;
+  --sh:0 4px 24px rgba(180,0,0,.12); --shl:0 12px 48px rgba(180,0,0,.18);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden}
+body{font-family:'Outfit',sans-serif;background:var(--bg);color:var(--text)}
+
+/* SPLASH */
+#splash{position:fixed;inset:0;z-index:9999;background:linear-gradient(135deg,#d32f2f 0%,#b71c1c 50%,#7f0000 100%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;transition:opacity .6s ease}
+#splash.hide{opacity:0;pointer-events:none}
+.sp-icon{font-size:52px;animation:spBounce .9s ease infinite alternate}
+@keyframes spBounce{to{transform:translateY(-10px)}}
+.sp-title{font-size:30px;font-weight:800;color:#ffffff;letter-spacing:-1px;text-shadow:0 2px 12px rgba(0,0,0,.3)}
+.sp-sub{font-size:13px;color:rgba(255,255,255,.75)}
+.sp-bar{width:240px;height:3px;background:rgba(255,255,255,.25);border-radius:99px;overflow:hidden;margin-top:6px}
+.sp-fill{height:100%;background:linear-gradient(90deg,#ffffff,#ffcdd2);animation:spFill 2.2s ease forwards}
+@keyframes spFill{to{width:100%}}
+.sp-tip{font-size:11px;color:rgba(255,255,255,.5);margin-top:4px}
+
+/* HEADER */
+#hdr{position:fixed;top:0;left:0;right:0;z-index:2000;height:56px;
+  background:linear-gradient(135deg,#d32f2f,#b71c1c);
+  border-bottom:2px solid #7f0000;display:flex;align-items:center;gap:10px;padding:0 14px;
+  box-shadow:0 2px 16px rgba(183,28,28,.35)}
+.logo{display:flex;align-items:center;gap:7px;font-size:16px;font-weight:800;letter-spacing:-.5px;white-space:nowrap}
+.logo .g{color:#ffffff} .logo .r{color:#ffcdd2} .logo .y{color:#ffcdd2} .logo .gr{color:#ffffff}
+.sw{flex:1;max-width:460px;position:relative}
+#si{width:100%;padding:8px 38px 8px 36px;background:rgba(255,255,255,.95);border:1.5px solid rgba(255,255,255,.5);
+  border-radius:22px;font-size:13px;font-family:'Outfit',sans-serif;color:#1a0000;outline:none;transition:all .2s}
+#si::placeholder{color:#c0a0a0} #si:focus{border-color:#fff;box-shadow:0 0 0 3px rgba(255,255,255,.35);background:#fff}
+.si-ico{position:absolute;left:11px;top:50%;transform:translateY(-50%);font-size:14px;pointer-events:none;color:#c0a0a0}
+#clrBtn{position:absolute;right:10px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;color:#c0a0a0;font-size:15px;display:none}
+#vBtn{width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.2);border:1.5px solid rgba(255,255,255,.4);
+  cursor:pointer;font-size:15px;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all .2s}
+#vBtn:hover,#vBtn.on{background:#fff;border-color:#fff;box-shadow:0 0 14px rgba(255,255,255,.5)}
+#vBtn.on{animation:vPulse 1s ease infinite}
+@keyframes vPulse{0%,100%{box-shadow:0 0 6px rgba(255,255,255,.4)}50%{box-shadow:0 0 22px rgba(255,255,255,.8)}}
+.hbtns{display:flex;gap:6px;margin-left:auto;flex-shrink:0}
+.hb{padding:6px 12px;border-radius:18px;font-size:11px;font-weight:700;font-family:'Outfit',sans-serif;
+  cursor:pointer;border:1.5px solid rgba(255,255,255,.4);background:rgba(255,255,255,.15);color:rgba(255,255,255,.85);transition:all .2s;white-space:nowrap}
+.hb:hover{background:rgba(255,255,255,.3);border-color:#fff;color:#fff}
+.hb.on{background:#fff;border-color:#fff;color:#d32f2f}
+#mbtn{display:none;background:none;border:none;font-size:20px;cursor:pointer;color:#fff}
+
+/* SEARCH DROP */
+#sd{position:absolute;top:calc(100% + 5px);left:0;right:0;background:#fff;
+  border:1.5px solid #ffd0d0;border-radius:var(--r);box-shadow:0 8px 32px rgba(211,47,47,.15);
+  overflow:hidden;z-index:3000;max-height:320px;overflow-y:auto;display:none}
+#sd::-webkit-scrollbar{width:3px} #sd::-webkit-scrollbar-thumb{background:#ffd0d0}
+.di{display:flex;align-items:center;gap:10px;padding:9px 13px;cursor:pointer;transition:background .12s;border-bottom:1px solid #fff0f0}
+.di:last-child{border-bottom:none} .di:hover{background:#fff5f5}
+.di-ico{width:32px;height:32px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:15px;flex-shrink:0}
+.di-t strong{font-size:12px;font-weight:600;display:block;color:#1a0000} .di-t span{font-size:10px;color:#8b3030}
+
+/* SIDEBAR */
+#sb{position:fixed;left:0;top:56px;bottom:0;width:292px;background:#fff;
+  border-right:2px solid #ffd0d0;z-index:1500;overflow-y:auto;transition:transform .3s ease;
+  box-shadow:4px 0 20px rgba(211,47,47,.08)}
+#sb::-webkit-scrollbar{width:3px} #sb::-webkit-scrollbar-thumb{background:#ffd0d0}
+.sbs{padding:13px 14px;border-bottom:1px solid #fff0f0}
+.sbl{font-size:10px;font-weight:700;color:#c0a0a0;text-transform:uppercase;letter-spacing:1.2px;margin-bottom:9px}
+.sgrid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px}
+.sc{background:#fff5f5;border:1.5px solid #ffd0d0;border-radius:var(--rs);padding:9px 6px;text-align:center}
+.sc .n{font-size:19px;font-weight:800;color:#d32f2f;font-family:'JetBrains Mono',monospace}
+.sc .l{font-size:9px;color:#8b3030;margin-top:1px}
+.chips{display:flex;flex-wrap:wrap;gap:5px}
+.chip{display:flex;align-items:center;gap:3px;padding:4px 9px;border-radius:14px;font-size:10px;font-weight:600;
+  border:1.5px solid #ffd0d0;background:#fff5f5;color:#8b3030;cursor:pointer;transition:all .12s;user-select:none}
+.chip:hover{border-color:#d32f2f;color:#d32f2f}
+.chip.on{border-color:#d32f2f;background:rgba(211,47,47,.1);color:#d32f2f}
+.li{display:flex;align-items:center;gap:9px;padding:7px 9px;border-radius:7px;cursor:pointer;transition:background .12s;margin-bottom:1px}
+.li:hover{background:#fff5f5}
+.ld{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.lt strong{font-size:11px;font-weight:600;display:block;color:#1a0000} .lt span{font-size:10px;color:#8b3030}
+
+/* MAP */
+#map{position:fixed;left:292px;top:56px;right:0;bottom:0;z-index:500}
+
+/* NAV FROM selector */
+#navFrom{position:fixed;top:68px;left:308px;z-index:1200;
+  background:rgba(255,255,255,.97);
+  border:1.5px solid #ffd0d0;border-radius:var(--r);padding:10px 14px;
+  display:none;gap:8px;align-items:center;font-size:12px;color:#8b3030;
+  box-shadow:0 4px 16px rgba(211,47,47,.15)}
+#navFrom.show{display:flex}
+#nfSel{background:#fff5f5;border:1.5px solid #ffd0d0;border-radius:var(--rs);
+  color:#1a0000;font-family:'Outfit',sans-serif;font-size:12px;padding:5px 10px;cursor:pointer;outline:none}
+#nfSel option{background:#fff}
+
+/* DETAIL PANEL */
+#dp{position:fixed;bottom:0;left:292px;width:355px;background:#fff;
+  border:1.5px solid #ffd0d0;border-bottom:none;border-radius:var(--r) var(--r) 0 0;
+  box-shadow:0 -8px 32px rgba(211,47,47,.15);z-index:1600;transform:translateY(100%);transition:transform .32s cubic-bezier(.4,0,.2,1);overflow:hidden}
+#dp.open{transform:translateY(0)}
+.dp-img{width:100%;height:155px;background:#fff5f5;display:flex;align-items:center;justify-content:center;font-size:60px;position:relative}
+.dp-img img{width:100%;height:100%;object-fit:cover}
+.dp-cat-tag{position:absolute;bottom:10px;left:12px;font-size:10px;font-weight:700;padding:3px 9px;border-radius:10px;text-transform:uppercase;letter-spacing:.5px;backdrop-filter:blur(6px)}
+.dp-body{padding:14px}
+.dp-name{font-size:17px;font-weight:800;margin-bottom:5px;line-height:1.2;color:#1a0000}
+.dp-desc{font-size:12px;color:#8b3030;line-height:1.5;margin-bottom:8px}
+.dp-coord{font-family:'JetBrains Mono',monospace;font-size:10px;color:#c0a0a0;background:#fff5f5;border:1px solid #ffd0d0;padding:5px 10px;border-radius:6px;margin-bottom:11px}
+.dp-acts{display:flex;gap:7px}
+.da{flex:1;padding:9px;border-radius:9px;border:none;cursor:pointer;font-size:11px;font-weight:700;
+  font-family:'Outfit',sans-serif;display:flex;align-items:center;justify-content:center;gap:5px;transition:all .15s}
+.da.nav{background:linear-gradient(135deg,#d32f2f,#b71c1c);color:#fff;box-shadow:0 3px 12px rgba(211,47,47,.3)} 
+.da.nav:hover{background:linear-gradient(135deg,#b71c1c,#7f0000);box-shadow:0 4px 16px rgba(211,47,47,.45)}
+.da.sh{background:#fff5f5;color:#8b3030;border:1.5px solid #ffd0d0} .da.sh:hover{border-color:#d32f2f;color:#d32f2f;background:#fff}
+.da.cl{background:#fff5f5;color:#8b3030;border:1.5px solid #ffd0d0;flex:0;padding:9px 12px}
+
+/* ROUTE PANEL */
+#rp{position:fixed;bottom:0;left:292px;width:355px;background:#fff;
+  border:1.5px solid #ffd0d0;border-bottom:none;border-radius:var(--r) var(--r) 0 0;
+  box-shadow:0 -8px 32px rgba(211,47,47,.15);z-index:1700;transform:translateY(100%);transition:transform .32s cubic-bezier(.4,0,.2,1)}
+#rp.open{transform:translateY(0)}
+.rp-top{padding:14px 14px 0;display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.rp-top h3{font-size:13px;font-weight:700;color:#1a0000}
+.rp-close{background:none;border:none;cursor:pointer;color:#8b3030;font-size:17px}
+.rp-stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px;padding:0 14px 12px}
+.rs{background:#fff5f5;border:1.5px solid #ffd0d0;border-radius:var(--rs);padding:10px 8px;text-align:center}
+.rs .rv{font-size:18px;font-weight:800;font-family:'JetBrains Mono',monospace;color:#d32f2f}
+.rs .rl{font-size:9px;color:#8b3030;margin-top:1px}
+.rp-steps{padding:0 14px 14px;max-height:240px;overflow-y:auto}
+.rp-steps::-webkit-scrollbar{width:3px} .rp-steps::-webkit-scrollbar-thumb{background:#ffd0d0}
+.step{display:flex;align-items:flex-start;gap:10px;padding:7px 0;border-bottom:1px solid #fff0f0}
+.step:last-child{border-bottom:none}
+.step-ico{width:26px;height:26px;border-radius:50%;background:#fff5f5;border:1.5px solid #ffd0d0;display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0;margin-top:1px}
+.step-txt{font-size:11px;color:#8b3030;flex:1} .step-txt strong{color:#1a0000;display:block;font-size:12px;margin-bottom:2px}
+.step-dist{font-size:10px;color:#c0a0a0;font-family:'JetBrains Mono',monospace}
+.cancel-nav{width:calc(100% - 28px);margin:0 14px 14px;padding:9px;border-radius:9px;
+  background:rgba(211,47,47,.08);border:1.5px solid #d32f2f;color:#d32f2f;
+  font-size:11px;font-weight:700;font-family:'Outfit',sans-serif;cursor:pointer;transition:all .15s}
+.cancel-nav:hover{background:rgba(211,47,47,.18)}
+
+/* VOICE MODAL */
+#vm{position:fixed;inset:0;z-index:5000;background:rgba(127,0,0,.55);backdrop-filter:blur(10px);display:none;align-items:center;justify-content:center}
+#vm.show{display:flex}
+.vmb{background:#fff;border:1.5px solid #ffd0d0;border-radius:22px;padding:34px;text-align:center;width:290px;box-shadow:0 20px 60px rgba(211,47,47,.25)}
+.vm-ring{width:76px;height:76px;border-radius:50%;background:rgba(211,47,47,.1);border:3px solid #d32f2f;
+  margin:0 auto 14px;display:flex;align-items:center;justify-content:center;font-size:34px;animation:vmP 1s ease infinite}
+@keyframes vmP{0%,100%{transform:scale(1);box-shadow:0 0 0 0 rgba(211,47,47,.3)}50%{transform:scale(1.06);box-shadow:0 0 0 14px rgba(211,47,47,0)}}
+.vm-t{font-size:17px;font-weight:700;margin-bottom:5px;color:#1a0000} .vm-s{font-size:12px;color:#8b3030;margin-bottom:7px}
+.vm-h{font-size:15px;font-weight:600;color:#d32f2f;min-height:20px}
+.vm-c{margin-top:14px;padding:7px 22px;border-radius:18px;background:#fff5f5;border:1.5px solid #ffd0d0;color:#8b3030;font-family:'Outfit',sans-serif;font-size:12px;cursor:pointer}
+
+/* TOAST */
+#toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(16px);
+  background:#d32f2f;border:none;color:#fff;
+  padding:9px 18px;border-radius:18px;font-size:12px;font-weight:600;z-index:9000;
+  opacity:0;transition:all .28s;pointer-events:none;white-space:nowrap;box-shadow:0 4px 20px rgba(211,47,47,.4)}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* FLOATING */
+.fbtns{position:fixed;bottom:22px;right:14px;z-index:1000;display:flex;flex-direction:column;gap:7px}
+.fb{width:42px;height:42px;border-radius:50%;background:#d32f2f;
+  border:2px solid #b71c1c;cursor:pointer;font-size:17px;display:flex;align-items:center;justify-content:center;
+  box-shadow:0 4px 16px rgba(211,47,47,.35);transition:all .2s;color:#fff}
+.fb:hover{background:#b71c1c;box-shadow:0 6px 20px rgba(183,28,28,.5);transform:scale(1.07)}
+
+/* COMPASS */
+#cmp{position:fixed;top:68px;left:308px;z-index:1100;width:38px;height:38px;border-radius:50%;
+  background:#fff;border:1.5px solid #ffd0d0;
+  display:flex;align-items:center;justify-content:center;font-size:17px;cursor:pointer;transition:all .2s;
+  box-shadow:0 2px 10px rgba(211,47,47,.15)}
+#cmp:hover{border-color:#d32f2f;box-shadow:0 4px 14px rgba(211,47,47,.25)}
+
+/* LEAFLET */
+.leaflet-control-zoom{border:1.5px solid #ffd0d0!important;border-radius:9px!important;overflow:hidden;box-shadow:0 2px 12px rgba(211,47,47,.15)!important}
+.leaflet-control-zoom a{background:#fff!important;color:#d32f2f!important;border-color:#ffd0d0!important;font-size:17px!important;line-height:25px!important;font-weight:700}
+.leaflet-control-zoom a:hover{background:#fff5f5!important}
+.leaflet-popup-content-wrapper{background:#fff!important;color:#1a0000!important;border:1.5px solid #ffd0d0!important;border-radius:11px!important;box-shadow:0 8px 30px rgba(211,47,47,.18)!important;font-family:'Outfit',sans-serif!important}
+.leaflet-popup-tip{background:#fff!important}
+.leaflet-popup-close-button{color:#8b3030!important}
+
+/* MOBILE */
+@media(max-width:768px){
+  #sb{transform:translateX(-100%);width:275px} #sb.open{transform:translateX(0)}
+  #map{left:0} #mbtn{display:block} .hbtns .hb:not(#mbtn){display:none}
+  #dp,#rp{left:0;width:100%} #cmp{left:12px} #navFrom{left:12px}
+}
+</style>
+</head>
+<body>
+
+<!-- SPLASH -->
+<div id="splash">
+  <div class="sp-icon">🎓</div>
+  <div class="sp-title">VGU Campus Map</div>
+  <div class="sp-sub">Vivekananda Global University · Jagatpura, Jaipur</div>
+  <div class="sp-bar"><div class="sp-fill"></div></div>
+  <div class="sp-tip">Loading 100 campus locations…</div>
+</div>
+
+<!-- HEADER -->
+<div id="hdr">
+  <button id="mbtn" onclick="toggleSB()">☰</button>
+  <div class="logo">
+    <span style="font-size:20px">🎓</span>
+    <span class="g">V</span><span class="r">G</span><span class="y">U</span>
+    <span style="color:var(--sub);font-weight:400;font-size:14px">Campus Map</span>
+  </div>
+  <div class="sw">
+    <span class="si-ico">🔍</span>
+    <input type="text" id="si" placeholder="Search buildings, labs, rooms…">
+    <button id="clrBtn" onclick="clrSearch()">✕</button>
+    <div id="sd"></div>
+  </div>
+  <button id="vBtn" onclick="startVoice()" title="Voice Search">🎤</button>
+  <div class="hbtns">
+    <button class="hb on" id="bSt" onclick="setLayer('street')">🗺 Street</button>
+    <button class="hb" id="bSa" onclick="setLayer('sat')">🛰 Satellite</button>
+    <button class="hb" id="b3d" onclick="toggle3D()">⬛ 3D</button>
+  </div>
+</div>
+
+<!-- SIDEBAR -->
+<div id="sb">
+  <div class="sbs">
+    <div class="sbl">Campus Overview</div>
+    <div class="sgrid">
+      <div class="sc"><div class="n" id="locN">100</div><div class="l">Locations</div></div>
+      <div class="sc"><div class="n">33</div><div class="l">Acres</div></div>
+      <div class="sc"><div class="n">14</div><div class="l">Depts</div></div>
+    </div>
+  </div>
+  <div class="sbs">
+    <div class="sbl">Filter Category</div>
+    <div class="chips" id="chips"></div>
+  </div>
+  <div class="sbs" style="border-bottom:none;padding-bottom:80px">
+    <div class="sbl">Locations <span id="lCnt" style="color:var(--primary)"></span></div>
+    <div id="lList"></div>
+  </div>
+</div>
+
+<!-- MAP -->
+<div id="map"></div>
+
+<!-- COMPASS -->
+<div id="cmp" onclick="fitCampus()" title="Reset View">🧭</div>
+
+<!-- NAV FROM SELECTOR -->
+<div id="navFrom">
+  <span>🚀 From:</span>
+  <select id="nfSel" onchange="updateNavFrom()">
+    <option value="gate">Main Gate</option>
+  </select>
+  <span style="color:var(--dim)">→ to selected</span>
+  <button onclick="closeRoute()" style="background:none;border:none;cursor:pointer;color:var(--sub);font-size:14px;margin-left:4px">✕</button>
+</div>
+
+<!-- DETAIL PANEL -->
+<div id="dp">
+  <div class="dp-img" id="dpImg"><span id="dpE">🏫</span>
+    <div class="dp-cat-tag" id="dpTag">Type</div>
+  </div>
+  <div class="dp-body">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px">
+      <div class="dp-name" id="dpN">—</div>
+      <button class="da cl" onclick="closeDetail()">✕</button>
+    </div>
+    <div class="dp-desc" id="dpD">—</div>
+    <div class="dp-coord" id="dpC">—</div>
+    <div class="dp-acts">
+      <button class="da nav" onclick="startNav()">🧭 Navigate Here</button>
+      <button class="da sh" onclick="shareLocation()">📤 Share</button>
+    </div>
+  </div>
+</div>
+
+<!-- ROUTE PANEL -->
+<div id="rp">
+  <div class="rp-top">
+    <h3>🧭 Turn-by-Turn Navigation</h3>
+    <button class="rp-close" onclick="closeRoute()">✕</button>
+  </div>
+  <div class="rp-stats">
+    <div class="rs"><div class="rv" id="rDist">—</div><div class="rl">Distance</div></div>
+    <div class="rs"><div class="rv" id="rTime">—</div><div class="rl">Walk Time</div></div>
+    <div class="rs"><div class="rv" id="rSteps">—</div><div class="rl">Steps</div></div>
+  </div>
+  <div class="rp-steps" id="rStepList"></div>
+  <button class="cancel-nav" onclick="closeRoute()">✕ Cancel Navigation</button>
+</div>
+
+<!-- VOICE MODAL -->
+<div id="vm">
+  <div class="vmb">
+    <div class="vm-ring">🎤</div>
+    <div class="vm-t">Listening…</div>
+    <div class="vm-s">Say a building or location name</div>
+    <div class="vm-h" id="vmH"></div>
+    <button class="vm-c" onclick="stopVoice()">Cancel</button>
+  </div>
+</div>
+
+<!-- FLOATING BUTTONS -->
+<div class="fbtns">
+  <button class="fb" onclick="locateUser()" title="My Location">📍</button>
+  <button class="fb" onclick="fitCampus()" title="Fit Campus">🔭</button>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ══════════════════════════════════════
+// CATEGORY CONFIG
+// ══════════════════════════════════════
+const CAT = {
+  entrance:      {color:"#22c55e",emoji:"🚪",bg:"rgba(34,197,94,.15)"},
+  security:      {color:"#6b7280",emoji:"🔐",bg:"rgba(107,114,128,.15)"},
+  parking:       {color:"#94a3b8",emoji:"🅿️",bg:"rgba(148,163,184,.15)"},
+  administration:{color:"#4f8ef7",emoji:"🏛️",bg:"rgba(79,142,247,.15)"},
+  office:        {color:"#3b82f6",emoji:"💼",bg:"rgba(59,130,246,.15)"},
+  academic:      {color:"#06b6d4",emoji:"🏫",bg:"rgba(6,182,212,.15)"},
+  department:    {color:"#0ea5e9",emoji:"📐",bg:"rgba(14,165,233,.15)"},
+  lab:           {color:"#a855f7",emoji:"🔬",bg:"rgba(168,85,247,.15)"},
+  library:       {color:"#f59e0b",emoji:"📚",bg:"rgba(245,158,11,.15)"},
+  hostel:        {color:"#06b6d4",emoji:"🏠",bg:"rgba(6,182,212,.15)"},
+  food:          {color:"#ef4444",emoji:"🍽️",bg:"rgba(239,68,68,.15)"},
+  cafeteria:     {color:"#ef4444",emoji:"🥘",bg:"rgba(239,68,68,.15)"},
+  event:         {color:"#ec4899",emoji:"🎤",bg:"rgba(236,72,153,.15)"},
+  sports:        {color:"#22c55e",emoji:"⚽",bg:"rgba(34,197,94,.15)"},
+  medical:       {color:"#e11d48",emoji:"🏥",bg:"rgba(225,29,72,.15)"},
+  service:       {color:"#64748b",emoji:"🔧",bg:"rgba(100,116,139,.15)"},
+  research:      {color:"#f97316",emoji:"🚀",bg:"rgba(249,115,22,.15)"},
+  transport:     {color:"#84cc16",emoji:"🚌",bg:"rgba(132,204,22,.15)"},
+  recreation:    {color:"#10b981",emoji:"🌿",bg:"rgba(16,185,129,.15)"},
+  student:       {color:"#8b5cf6",emoji:"🎨",bg:"rgba(139,92,246,.15)"},
+  utility:       {color:"#475569",emoji:"⚡",bg:"rgba(71,85,105,.15)"},
+  banking:       {color:"#f59e0b",emoji:"🏧",bg:"rgba(245,158,11,.15)"},
+  religious:     {color:"#fbbf24",emoji:"🛕",bg:"rgba(251,191,36,.15)"},
+  garden:        {color:"#4ade80",emoji:"🌱",bg:"rgba(74,222,128,.15)"},
+};
+
+// ══════════════════════════════════════
+// MERGED DATASET (document coords + extra)
+// ══════════════════════════════════════
+const LOCS = [
+  // ── From document (exact coords) ──
+  {id:1, name:"Main Gate",                  cat:"entrance",       lat:26.8119,  lng:75.8891,  desc:"Main campus entrance gate. Visitor registration and security check."},
+  {id:2, name:"Security Gate 1",            cat:"security",       lat:26.8120,  lng:75.8890,  desc:"Primary campus security checkpoint."},
+  {id:3, name:"Administration Block",       cat:"administration", lat:26.8121,  lng:75.8896,  desc:"University management, admissions, registrar and finance offices."},
+  {id:4, name:"Admission Office",           cat:"administration", lat:26.81215, lng:75.8897,  desc:"Student admission queries and enrollment department."},
+  {id:5, name:"Accounts Office",            cat:"administration", lat:26.8122,  lng:75.8898,  desc:"Fee payments and financial administration."},
+  {id:6, name:"Central Library",            cat:"library",        lat:26.8126,  lng:75.8899,  desc:"Main university library with 50,000+ books, journals, and e-resources."},
+  {id:7, name:"Digital Library",            cat:"library",        lat:26.81262, lng:75.88995, desc:"Digital reading hall with computer terminals and NPTEL access."},
+  {id:8, name:"Technology Block",           cat:"academic",       lat:26.8123,  lng:75.8903,  desc:"Main engineering block with classrooms, labs and seminar halls."},
+  {id:9, name:"Computer Science Department",cat:"department",     lat:26.8124,  lng:75.8905,  desc:"CSE department – AI, ML, Data Science and Cybersecurity programs."},
+  {id:10,name:"AI Lab",                     cat:"lab",            lat:26.8125,  lng:75.8907,  desc:"State-of-the-art Artificial Intelligence research laboratory."},
+  {id:11,name:"Machine Learning Lab",       cat:"lab",            lat:26.81255, lng:75.89075, desc:"Deep learning, neural networks and ML project workstations."},
+  {id:12,name:"Data Science Lab",           cat:"lab",            lat:26.8126,  lng:75.8908,  desc:"Big data analytics and data science research lab."},
+  {id:13,name:"Robotics Lab",               cat:"lab",            lat:26.81265, lng:75.89085, desc:"Robotics and automation research with industrial arms."},
+  {id:14,name:"IoT Lab",                    cat:"lab",            lat:26.8127,  lng:75.8909,  desc:"Internet of Things and embedded systems laboratory."},
+  {id:15,name:"Cyber Security Lab",         cat:"lab",            lat:26.81275, lng:75.89095, desc:"Network security, ethical hacking and digital forensics lab."},
+  {id:16,name:"Seminar Hall 1",             cat:"academic",       lat:26.8128,  lng:75.8898,  desc:"120-seat seminar hall for workshops and guest lectures."},
+  {id:17,name:"Seminar Hall 2",             cat:"academic",       lat:26.81285, lng:75.88985, desc:"Seminar hall for academic events and presentations."},
+  {id:18,name:"Auditorium",                 cat:"event",          lat:26.8127,  lng:75.8894,  desc:"Main auditorium seating ~565 people for convocations and conferences."},
+  {id:19,name:"Innovation Center",          cat:"research",       lat:26.8125,  lng:75.8896,  desc:"VGU Startup Hub – 200+ campus startups, 350+ patents filed."},
+  {id:20,name:"Research Block",             cat:"research",       lat:26.8129,  lng:75.8904,  desc:"Dedicated research facilities for faculty and PhD scholars."},
+  {id:21,name:"Mechanical Engineering Block",cat:"department",    lat:26.81295, lng:75.8906,  desc:"Mechanical engineering classrooms and CNC workshops."},
+  {id:22,name:"Civil Engineering Block",    cat:"department",     lat:26.8130,  lng:75.8907,  desc:"Civil engineering and structural design department."},
+  {id:23,name:"Electrical Engineering Block",cat:"department",    lat:26.81305, lng:75.8908,  desc:"Electrical and power electronics engineering department."},
+  {id:24,name:"Electronics Lab",            cat:"lab",            lat:26.8131,  lng:75.89085, desc:"Circuit design, PCB fabrication and electronics experiments."},
+  {id:25,name:"Chemistry Lab",              cat:"lab",            lat:26.81315, lng:75.8909,  desc:"Analytical and organic chemistry research laboratory."},
+  {id:26,name:"Physics Lab",               cat:"lab",            lat:26.8132,  lng:75.89095, desc:"Physics experiments, optics and quantum mechanics lab."},
+  {id:27,name:"Biotech Lab",               cat:"lab",            lat:26.81325, lng:75.8910,  desc:"Biotechnology research and microbiology laboratory."},
+  {id:28,name:"Food Court",                cat:"cafeteria",      lat:26.8122,  lng:75.8897,  desc:"Main food court with multiple vendors – Indian, Chinese, snacks."},
+  {id:29,name:"Campus Cafeteria",          cat:"cafeteria",      lat:26.81225, lng:75.88975, desc:"Student cafeteria serving 7000+ meals daily with 1500 seating."},
+  {id:30,name:"Juice Center",              cat:"food",           lat:26.8123,  lng:75.8898,  desc:"Fresh juices, smoothies and health drinks stall."},
+  {id:31,name:"Medical Center",            cat:"medical",        lat:26.8124,  lng:75.8892,  desc:"Campus health clinic with doctors, emergency care and ambulance."},
+  {id:32,name:"Security Office",           cat:"security",       lat:26.81245, lng:75.88915, desc:"Central campus security control and monitoring office."},
+  {id:33,name:"Parking Area A",            cat:"parking",        lat:26.8117,  lng:75.8887,  desc:"Main student vehicle parking area."},
+  {id:34,name:"Parking Area B",            cat:"parking",        lat:26.81175, lng:75.8888,  desc:"Faculty and staff parking area."},
+  {id:35,name:"Basketball Court",          cat:"sports",         lat:26.8130,  lng:75.8908,  desc:"Outdoor basketball court for students."},
+  {id:36,name:"Volleyball Court",          cat:"sports",         lat:26.81305, lng:75.89085, desc:"Outdoor volleyball court."},
+  {id:37,name:"Cricket Ground",            cat:"sports",         lat:26.8128,  lng:75.8910,  desc:"Full cricket ground with practice nets."},
+  {id:38,name:"Football Ground",           cat:"sports",         lat:26.8129,  lng:75.8911,  desc:"Full-size outdoor football field."},
+  {id:39,name:"Gymnasium",                 cat:"sports",         lat:26.81295, lng:75.8912,  desc:"Indoor 5000 sq ft gym with modern equipment."},
+  {id:40,name:"Boys Hostel A",             cat:"hostel",         lat:26.8128,  lng:75.8886,  desc:"Boys hostel Block A with WiFi, 24-hr power and common room."},
+  // ── Additional locations ──
+  {id:41,name:"Boys Hostel B",             cat:"hostel",         lat:26.8129,  lng:75.8887,  desc:"Boys hostel Block B."},
+  {id:42,name:"Boys Hostel C",             cat:"hostel",         lat:26.8130,  lng:75.8888,  desc:"Boys hostel Block C."},
+  {id:43,name:"Girls Hostel A",            cat:"hostel",         lat:26.8127,  lng:75.8884,  desc:"Girls hostel Block A with 24-hr security and warden facility."},
+  {id:44,name:"Girls Hostel B",            cat:"hostel",         lat:26.8128,  lng:75.8883,  desc:"Girls hostel Block B."},
+  {id:45,name:"Vice Chancellor Office",    cat:"office",         lat:26.8121,  lng:75.8894,  desc:"Office of the Vice Chancellor."},
+  {id:46,name:"Registrar Office",          cat:"office",         lat:26.8121,  lng:75.8893,  desc:"Manages academic records, examinations and certificates."},
+  {id:47,name:"Examination Cell",          cat:"office",         lat:26.8122,  lng:75.8894,  desc:"Exam scheduling, hall tickets and results."},
+  {id:48,name:"Student Help Desk",         cat:"service",        lat:26.8120,  lng:75.8895,  desc:"Student support, grievance redressal and general queries."},
+  {id:49,name:"Architecture Block",        cat:"academic",       lat:26.8124,  lng:75.8902,  desc:"School of Architecture and Planning with design studios."},
+  {id:50,name:"Law Department",            cat:"department",     lat:26.8125,  lng:75.8901,  desc:"School of Law with moot court and classrooms."},
+  {id:51,name:"Pharmacy Block",            cat:"department",     lat:26.8124,  lng:75.8900,  desc:"Pharmacy research labs and classrooms."},
+  {id:52,name:"Management Block",          cat:"academic",       lat:26.8122,  lng:75.8902,  desc:"School of Business and Management – MBA/BBA programs."},
+  {id:53,name:"Agriculture Department",    cat:"department",     lat:26.8126,  lng:75.8902,  desc:"Agriculture sciences and experimental research."},
+  {id:54,name:"Open Amphitheater",         cat:"event",          lat:26.8126,  lng:75.8894,  desc:"Outdoor amphitheater for cultural events and Panache Fest."},
+  {id:55,name:"Conference Hall",           cat:"event",          lat:26.8123,  lng:75.8896,  desc:"Board room for academic conferences and faculty meetings."},
+  {id:56,name:"Coffee Shop",               cat:"food",           lat:26.81215, lng:75.8896,  desc:"Café serving coffee, tea, snacks and quick bites."},
+  {id:57,name:"Bakery & Snacks",           cat:"food",           lat:26.81205, lng:75.8895,  desc:"Campus bakery with breads and packaged snacks."},
+  {id:58,name:"ATM",                       cat:"banking",        lat:26.8121,  lng:75.8890,  desc:"Bank ATM for students and staff."},
+  {id:59,name:"Stationery Shop",           cat:"service",        lat:26.8120,  lng:75.8892,  desc:"Books, stationery and printing materials."},
+  {id:60,name:"Printing Center",           cat:"service",        lat:26.8120,  lng:75.8891,  desc:"Photocopy, printing and binding services."},
+  {id:61,name:"Pharmacy Store",            cat:"medical",        lat:26.8124,  lng:75.8891,  desc:"On-campus pharmacy for medicines and first aid supplies."},
+  {id:62,name:"Incubation Center",         cat:"research",       lat:26.8126,  lng:75.8897,  desc:"Startup incubation – 200+ startups, 350+ patents, 2500+ publications."},
+  {id:63,name:"Innovation Garage",         cat:"research",       lat:26.8126,  lng:75.8896,  desc:"Student maker space for prototyping and innovation."},
+  {id:64,name:"Reading Hall",              cat:"library",        lat:26.81265, lng:75.8900,  desc:"Quiet reading hall with 200+ seating capacity."},
+  {id:65,name:"Computer Programming Lab",  cat:"lab",            lat:26.81245, lng:75.8906,  desc:"Programming lab with 60+ workstations."},
+  {id:66,name:"Mechanical Workshop",       cat:"lab",            lat:26.81295, lng:75.8907,  desc:"Mechanical practical training with lathe machines."},
+  {id:67,name:"Design Studio",             cat:"lab",            lat:26.81235, lng:75.8903,  desc:"Architecture design studio with drawing boards."},
+  {id:68,name:"Mathematics Department",    cat:"department",     lat:26.8123,  lng:75.8901,  desc:"Department of Mathematics and Applied Sciences."},
+  {id:69,name:"WiFi Network Center",       cat:"utility",        lat:26.8122,  lng:75.8900,  desc:"Campus-wide 24/7 WiFi infrastructure center."},
+  {id:70,name:"Solar Power Plant",         cat:"utility",        lat:26.8130,  lng:75.8885,  desc:"Campus solar energy generation unit."},
+  {id:71,name:"Water Tank",                cat:"utility",        lat:26.8129,  lng:75.8884,  desc:"Main campus water supply overhead tank."},
+  {id:72,name:"Power Substation",          cat:"utility",        lat:26.8128,  lng:75.8883,  desc:"Campus electrical distribution substation."},
+  {id:73,name:"Bus Stop – Main Gate",      cat:"transport",      lat:26.8118,  lng:75.8890,  desc:"University bus pick-up and drop near main gate."},
+  {id:74,name:"Bus Stop – Hostels",        cat:"transport",      lat:26.8131,  lng:75.8886,  desc:"Bus stop near hostel area."},
+  {id:75,name:"EV Charging Station",       cat:"transport",      lat:26.8117,  lng:75.8889,  desc:"Electric vehicle charging facility."},
+  {id:76,name:"Student Activity Center",   cat:"student",        lat:26.81275, lng:75.8887,  desc:"Cultural events, clubs and student union."},
+  {id:77,name:"Music Room",                cat:"student",        lat:26.81285, lng:75.8885,  desc:"Music practice room with instruments."},
+  {id:78,name:"Dance Studio",              cat:"student",        lat:26.8129,  lng:75.8884,  desc:"Dance practice space – classical and western forms."},
+  {id:79,name:"Art Studio",                cat:"student",        lat:26.81295, lng:75.8883,  desc:"Fine arts studio for painting and visual arts."},
+  {id:80,name:"Photography Club",          cat:"student",        lat:26.81285, lng:75.8882,  desc:"Photography club room and dark room."},
+  {id:81,name:"Central Garden",            cat:"garden",         lat:26.8124,  lng:75.8895,  desc:"Beautifully landscaped central garden – ideal for outdoor study."},
+  {id:82,name:"Entrance Garden",           cat:"garden",         lat:26.8119,  lng:75.8892,  desc:"Welcome garden near the university entrance."},
+  {id:83,name:"Temple",                    cat:"religious",      lat:26.8126,  lng:75.8893,  desc:"Campus temple for prayers and spiritual wellbeing."},
+  {id:84,name:"Meditation Center",         cat:"religious",      lat:26.8127,  lng:75.8892,  desc:"Yoga and meditation center for student wellness."},
+  {id:85,name:"Guest House",               cat:"hostel",         lat:26.8127,  lng:75.8891,  desc:"University guest house for visiting faculty and dignitaries."},
+  {id:86,name:"Faculty Residence",         cat:"hostel",         lat:26.8127,  lng:75.8890,  desc:"Residential quarters for on-campus faculty."},
+  {id:87,name:"Greenhouse",                cat:"recreation",     lat:26.8131,  lng:75.8910,  desc:"Plant research greenhouse for agri-science experiments."},
+  {id:88,name:"Agriculture Field",         cat:"recreation",     lat:26.8132,  lng:75.8911,  desc:"Experimental agriculture field for crop science."},
+  {id:89,name:"Lecture Hall A101",         cat:"academic",       lat:26.8122,  lng:75.8904,  desc:"110-seat lecture hall, Block A, Floor 1."},
+  {id:90,name:"Lecture Hall A201",         cat:"academic",       lat:26.8123,  lng:75.8904,  desc:"110-seat lecture hall, Block A, Floor 2."},
+  {id:91,name:"Lecture Hall B101",         cat:"academic",       lat:26.8122,  lng:75.8905,  desc:"Lecture hall Block B, Floor 1."},
+  {id:92,name:"Tutorial Rooms – Block A",  cat:"academic",       lat:26.8121,  lng:75.8904,  desc:"35-seat tutorial rooms for small group sessions."},
+  {id:93,name:"Seminar Hall 3",            cat:"event",          lat:26.8128,  lng:75.8899,  desc:"Third seminar hall with projector and AV setup."},
+  {id:94,name:"Exam Hall – Block C",       cat:"academic",       lat:26.8125,  lng:75.8903,  desc:"Large examination hall with 300+ capacity."},
+  {id:95,name:"Sports Equipment Store",    cat:"sports",         lat:26.8129,  lng:75.8909,  desc:"Sports equipment checkout for students."},
+  {id:96,name:"Fire Safety Station",       cat:"service",        lat:26.8119,  lng:75.8895,  desc:"Fire safety equipment and emergency response station."},
+  {id:97,name:"Waste Management",          cat:"utility",        lat:26.8131,  lng:75.8883,  desc:"Campus waste segregation and management facility."},
+  {id:98,name:"Maintenance Office",        cat:"service",        lat:26.8120,  lng:75.8893,  desc:"Campus maintenance, repair and housekeeping."},
+  {id:99,name:"Post & Courier",            cat:"service",        lat:26.8119,  lng:75.8894,  desc:"Postal and courier services for students."},
+  {id:100,name:"Parking Area C",           cat:"parking",        lat:26.8118,  lng:75.8888,  desc:"Additional overflow parking area."},
+];
+
+// ══════════════════════════════════════
+// MAP SETUP
+// ══════════════════════════════════════
+const CENTER = [26.8124, 75.8897];
+const streetTile = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap',maxZoom:21});
+const satTile    = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{attribution:'© Esri Satellite',maxZoom:21});
+
+const map = L.map('map',{zoomControl:false,center:CENTER,zoom:17});
+streetTile.addTo(map);
+L.control.zoom({position:'bottomright'}).addTo(map);
+
+// Campus outline
+L.polygon([[26.8115,75.8882],[26.8115,75.8916],[26.8135,75.8916],[26.8135,75.8882]],
+  {color:'#d32f2f',weight:2,fillColor:'#d32f2f',fillOpacity:.04,dashArray:'6,4'})
+  .addTo(map).bindTooltip('<b>🎓 VGU Campus</b><br>Jagatpura, Jaipur 302017',{sticky:true});
+
+// ══════════════════════════════════════
+// MARKERS
+// ══════════════════════════════════════
+let markers={}, selLoc=null, routeLayer=null, userMark=null;
+let curFilter='All', is3D=false, curLayer='street';
+
+function mkIcon(cat){
+  const c=CAT[cat]||{color:'#888',emoji:'📍'};
+  return L.divIcon({
+    html:`<div style="width:28px;height:28px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);
+      background:${c.color};border:2px solid rgba(255,255,255,.65);
+      box-shadow:0 3px 10px rgba(0,0,0,.45);
+      display:flex;align-items:center;justify-content:center;">
+      <span style="transform:rotate(45deg);font-size:11px">${c.emoji}</span></div>`,
+    className:'',iconSize:[28,28],iconAnchor:[14,28],popupAnchor:[0,-30]
+  });
+}
+
+LOCS.forEach(loc=>{
+  const m=L.marker([loc.lat,loc.lng],{icon:mkIcon(loc.cat)})
+    .addTo(map).on('click',()=>showDetail(loc));
+  markers[loc.id]=m;
+});
+
+document.getElementById('locN').textContent=LOCS.length;
+document.getElementById('lCnt').textContent=`(${LOCS.length})`;
+
+// populate FROM selector
+const nfSel=document.getElementById('nfSel');
+LOCS.forEach(l=>{
+  const o=document.createElement('option');
+  o.value=l.id; o.textContent=l.name;
+  nfSel.appendChild(o);
+});
+
+// ══════════════════════════════════════
+// FILTER CHIPS
+// ══════════════════════════════════════
+const allCats=['All',...Object.keys(CAT)];
+const chipsEl=document.getElementById('chips');
+allCats.forEach(cat=>{
+  const c=CAT[cat];
+  const d=document.createElement('div');
+  d.className='chip'+(cat==='All'?' on':'');
+  d.innerHTML=(c?c.emoji+' ':' 🗺 ')+cat;
+  d.onclick=()=>doFilter(cat,d);
+  chipsEl.appendChild(d);
+});
+
+function doFilter(cat,el){
+  curFilter=cat;
+  document.querySelectorAll('.chip').forEach(c=>c.classList.remove('on'));
+  el.classList.add('on');
+  LOCS.forEach(l=>{
+    if(cat==='All'||l.cat===cat) markers[l.id].addTo(map);
+    else map.removeLayer(markers[l.id]);
+  });
+  renderList();
+}
+
+function renderList(q=''){
+  const el=document.getElementById('lList'); el.innerHTML='';
+  const fil=LOCS.filter(l=>(curFilter==='All'||l.cat===curFilter)&&(!q||l.name.toLowerCase().includes(q.toLowerCase())||l.cat.toLowerCase().includes(q.toLowerCase())));
+  document.getElementById('lCnt').textContent=`(${fil.length})`;
+  fil.forEach(loc=>{
+    const c=CAT[loc.cat]||{color:'#888',emoji:'📍'};
+    const d=document.createElement('div'); d.className='li';
+    d.innerHTML=`<div class="ld" style="background:${c.color}"></div>
+      <div class="lt"><strong>${loc.name}</strong><span>${c.emoji} ${loc.cat}</span></div>`;
+    d.onclick=()=>{showDetail(loc);map.setView([loc.lat,loc.lng],19);closeDrop()};
+    el.appendChild(d);
+  });
+}
+renderList();
+
+// ══════════════════════════════════════
+// SEARCH
+// ══════════════════════════════════════
+const si=document.getElementById('si'),sd=document.getElementById('sd'),cb=document.getElementById('clrBtn');
+si.addEventListener('input',()=>{
+  const q=si.value.trim();
+  cb.style.display=q?'block':'none';
+  if(!q){sd.style.display='none';return}
+  const res=LOCS.filter(l=>l.name.toLowerCase().includes(q.toLowerCase())||l.cat.toLowerCase().includes(q.toLowerCase()));
+  if(!res.length){sd.innerHTML='<div style="padding:13px;color:var(--sub);font-size:12px;text-align:center">No results</div>';sd.style.display='block';return}
+  sd.innerHTML=res.slice(0,10).map(l=>{
+    const c=CAT[l.cat]||{color:'#888',emoji:'📍',bg:'#8882'};
+    return`<div class="di" onclick="pickS(${l.id})">
+      <div class="di-ico" style="background:${c.bg}">${c.emoji}</div>
+      <div class="di-t"><strong>${l.name}</strong><span>${l.cat}</span></div></div>`;
+  }).join('');
+  sd.style.display='block';
+});
+function pickS(id){const l=LOCS.find(x=>x.id===id);si.value=l.name;closeDrop();map.setView([l.lat,l.lng],19);showDetail(l);markers[id].openPopup()}
+function clrSearch(){si.value='';cb.style.display='none';closeDrop()}
+function closeDrop(){sd.style.display='none'}
+document.addEventListener('click',e=>{if(!e.target.closest('.sw'))closeDrop()});
+
+// ══════════════════════════════════════
+// DETAIL PANEL
+// ══════════════════════════════════════
+const IMGS={
+  1:'https://images.unsplash.com/photo-1580582932707-520aed937b7b?w=400&q=75',
+  3:'https://images.unsplash.com/photo-1554224155-6726b3ff858f?w=400&q=75',
+  6:'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400&q=75',
+  7:'https://images.unsplash.com/photo-1519389950473-47ba0277781c?w=400&q=75',
+  8:'https://images.unsplash.com/photo-1562774053-701939374585?w=400&q=75',
+  10:'https://images.unsplash.com/photo-1518770660439-4636190af475?w=400&q=75',
+  11:'https://images.unsplash.com/photo-1555949963-ff9fe0c870eb?w=400&q=75',
+  18:'https://images.unsplash.com/photo-1571260899304-425eee4c7efc?w=400&q=75',
+  19:'https://images.unsplash.com/photo-1497366216548-37526070297c?w=400&q=75',
+  28:'https://images.unsplash.com/photo-1567521464027-f127ff144326?w=400&q=75',
+  31:'https://images.unsplash.com/photo-1516549655169-df83a0774514?w=400&q=75',
+  37:'https://images.unsplash.com/photo-1540747913346-19212a4fdd2c?w=400&q=75',
+  38:'https://images.unsplash.com/photo-1431324155629-1a6deb1dec8d?w=400&q=75',
+  39:'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=400&q=75',
+  40:'https://images.unsplash.com/photo-1555854877-bab0e564b8d5?w=400&q=75',
+  81:'https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=400&q=75',
+};
+
+function showDetail(loc){
+  selLoc=loc;
+  const c=CAT[loc.cat]||{color:'#888',emoji:'📍',bg:'var(--panel2)'};
+  const dpImg=document.getElementById('dpImg');
+  const url=IMGS[loc.id];
+  dpImg.innerHTML=url
+    ?`<img src="${url}" alt="${loc.name}" onerror="this.parentElement.innerHTML='<span style=font-size:58px>${c.emoji}</span>'"><div class="dp-cat-tag" id="dpTag" style="background:${c.bg};color:${c.color}">${loc.cat}</div>`
+    :`<span style="font-size:58px">${c.emoji}</span><div class="dp-cat-tag" id="dpTag" style="background:${c.bg};color:${c.color}">${loc.cat}</div>`;
+  if(!url) dpImg.style.background=c.bg;
+  document.getElementById('dpN').textContent=loc.name;
+  document.getElementById('dpD').textContent=loc.desc;
+  document.getElementById('dpC').textContent=`📍 ${loc.lat.toFixed(5)}° N   ${loc.lng.toFixed(5)}° E`;
+  document.getElementById('dp').classList.add('open');
+  document.getElementById('rp').classList.remove('open');
+  document.getElementById('navFrom').classList.remove('show');
+}
+function closeDetail(){document.getElementById('dp').classList.remove('open');selLoc=null}
+
+// ══════════════════════════════════════
+// NAVIGATION SYSTEM (Turn-by-Turn)
+// ══════════════════════════════════════
+/*
+  Algorithm:
+  1. Get FROM location (selected in dropdown, default: Main Gate)
+  2. Get TO location (selected on map)
+  3. Build waypoints via campus road network graph
+  4. Render animated polyline
+  5. Generate turn-by-turn steps based on heading changes
+*/
+
+// Simple campus road graph (waypoint nodes)
+const NODES = {
+  gate:      {lat:26.8119, lng:75.8891, name:"Main Gate"},
+  p1:        {lat:26.8120, lng:75.8893, name:"Entrance Path"},
+  p2:        {lat:26.8121, lng:75.8895, name:"Admin Junction"},
+  p3:        {lat:26.8122, lng:75.8897, name:"Central Junction"},
+  p4:        {lat:26.8123, lng:75.8900, name:"Academic Road"},
+  p5:        {lat:26.8125, lng:75.8903, name:"Lab Corridor"},
+  p6:        {lat:26.8127, lng:75.8905, name:"Research Road"},
+  p7:        {lat:26.8128, lng:75.8900, name:"Library Road"},
+  p8:        {lat:26.8126, lng:75.8895, name:"Garden Path"},
+  p9:        {lat:26.8124, lng:75.8893, name:"Medical Junction"},
+  p10:       {lat:26.8129, lng:75.8908, name:"Sports Complex Road"},
+  p11:       {lat:26.8129, lng:75.8886, name:"Hostel Road"},
+  p12:       {lat:26.8117, lng:75.8888, name:"Parking Road"},
+};
+
+// EDGES (bidirectional)
+const EDGES = [
+  ['gate','p12'],['gate','p1'],
+  ['p1','p2'],['p1','p9'],
+  ['p2','p3'],['p2','p8'],
+  ['p3','p4'],['p3','p8'],['p3','p9'],
+  ['p4','p5'],['p4','p7'],
+  ['p5','p6'],['p5','p10'],
+  ['p6','p7'],['p6','p10'],
+  ['p7','p8'],
+  ['p8','p9'],
+  ['p9','p12'],
+  ['p10','p11'],
+  ['p11','p12'],
+];
+
+function dist2(a,b){
+  const R=6371e3,φ1=a.lat*Math.PI/180,φ2=b.lat*Math.PI/180;
+  const Δφ=(b.lat-a.lat)*Math.PI/180,Δλ=(b.lng-a.lng)*Math.PI/180;
+  const aa=Math.sin(Δφ/2)**2+Math.cos(φ1)*Math.cos(φ2)*Math.sin(Δλ/2)**2;
+  return R*2*Math.atan2(Math.sqrt(aa),Math.sqrt(1-aa));
+}
+
+function nearestNode(loc){
+  let best=null,bestD=Infinity;
+  Object.keys(NODES).forEach(k=>{const d=dist2(NODES[k],loc);if(d<bestD){bestD=d;best=k}});
+  return best;
+}
+
+function dijkstra(fromKey,toKey){
+  const dist={},prev={},visited=new Set();
+  Object.keys(NODES).forEach(k=>dist[k]=Infinity);
+  dist[fromKey]=0;
+  // adjacency
+  const adj={};
+  Object.keys(NODES).forEach(k=>adj[k]=[]);
+  EDGES.forEach(([a,b])=>{
+    const d=dist2(NODES[a],NODES[b]);
+    adj[a].push({node:b,d}); adj[b].push({node:a,d});
+  });
+  let queue=Object.keys(NODES).slice();
+  while(queue.length){
+    queue.sort((a,b)=>dist[a]-dist[b]);
+    const u=queue.shift(); visited.add(u);
+    if(u===toKey) break;
+    adj[u].forEach(({node:v,d})=>{
+      if(visited.has(v)) return;
+      const alt=dist[u]+d;
+      if(alt<dist[v]){dist[v]=alt;prev[v]=u}
+    });
+  }
+  const path=[];let cur=toKey;
+  while(cur){path.unshift(cur);cur=prev[cur]}
+  return path;
+}
+
+function heading(a,b){
+  const dLng=b.lng-a.lng,dLat=b.lat-a.lat;
+  const deg=Math.atan2(dLng,dLat)*180/Math.PI;
+  return (deg+360)%360;
+}
+function cardDir(deg){
+  const dirs=['North','NE','East','SE','South','SW','West','NW'];
+  return dirs[Math.round(deg/45)%8];
+}
+function turnDir(a,b){
+  let d=b-a; if(d<-180)d+=360; if(d>180)d-=360;
+  if(Math.abs(d)<20) return 'straight';
+  return d>0?'right':'left';
+}
+
+function buildSteps(pathKeys,toLoc){
+  const steps=[];
+  const pts=pathKeys.map(k=>NODES[k]);
+  pts.push(toLoc);
+
+  steps.push({icon:'🚶',title:'Start walking',desc:`From ${NODES[pathKeys[0]].name}`,dist:0});
+
+  for(let i=1;i<pts.length-1;i++){
+    const h1=heading(pts[i-1],pts[i]);
+    const h2=heading(pts[i],pts[i+1]);
+    const turn=turnDir(h1,h2);
+    const d=Math.round(dist2(pts[i-1],pts[i]));
+    if(turn==='straight'){
+      steps.push({icon:'⬆️',title:`Continue ${cardDir(h1)}`,desc:`Along ${pts[i].name||'campus path'}`,dist:d});
+    } else {
+      steps.push({icon:turn==='right'?'↪️':'↩️',title:`Turn ${turn}`,desc:`At ${pts[i].name}`,dist:d});
+    }
+  }
+  const lastD=Math.round(dist2(pts[pts.length-2],toLoc));
+  steps.push({icon:'📍',title:`Arrive at ${toLoc.name||selLoc?.name}`,desc:'You have reached your destination',dist:lastD});
+  return steps;
+}
+
+let navFromId = 1; // default Main Gate
+
+function updateNavFrom(){
+  navFromId = parseInt(document.getElementById('nfSel').value)||1;
+}
+
+function startNav(){
+  if(!selLoc) return;
+  closeDetail();
+
+  const fromLoc = navFromId===1?{lat:26.8119,lng:75.8891,name:'Main Gate'}:
+    (LOCS.find(l=>l.id===navFromId)||{lat:26.8119,lng:75.8891,name:'Main Gate'});
+  const toLoc = {...selLoc};
+
+  // Route via Dijkstra
+  const fromNode = nearestNode(fromLoc);
+  const toNode   = nearestNode(toLoc);
+  const path     = dijkstra(fromNode, toNode);
+
+  // Build polyline points
+  const pts=[[fromLoc.lat,fromLoc.lng]];
+  path.forEach(k=>pts.push([NODES[k].lat,NODES[k].lng]));
+  pts.push([toLoc.lat,toLoc.lng]);
+  // Deduplicate consecutive identical points
+  const uniq=pts.filter((p,i)=>i===0||p[0]!==pts[i-1][0]||p[1]!==pts[i-1][1]);
+
+  if(routeLayer) map.removeLayer(routeLayer);
+  routeLayer = L.polyline(uniq,{color:'#d32f2f',weight:5,opacity:.92,lineCap:'round',lineJoin:'round'}).addTo(map);
+
+  // Animated dashes
+  const animLine = L.polyline(uniq,{color:'rgba(255,200,200,.5)',weight:3,dashArray:'10 8',lineCap:'round'}).addTo(map);
+  routeLayer._animLine = animLine;
+
+  map.fitBounds(routeLayer.getBounds(),{padding:[70,70]});
+
+  // Distance & time
+  let totalDist=0;
+  for(let i=1;i<uniq.length;i++){
+    const a={lat:uniq[i-1][0],lng:uniq[i-1][1]},b={lat:uniq[i][0],lng:uniq[i][1]};
+    totalDist+=dist2(a,b);
+  }
+  const mins=Math.max(1,Math.ceil(totalDist/80));
+  const steps=buildSteps(path,toLoc);
+
+  document.getElementById('rDist').textContent=totalDist<100?Math.round(totalDist)+'m':(totalDist/1000).toFixed(2)+'km';
+  document.getElementById('rTime').textContent=mins+"min";
+  document.getElementById('rSteps').textContent=steps.length;
+
+  const sl=document.getElementById('rStepList');
+  sl.innerHTML=steps.map(s=>`
+    <div class="step">
+      <div class="step-ico" style="background:var(--panel2)">${s.icon}</div>
+      <div class="step-txt">
+        <strong>${s.title}</strong>${s.desc}
+        <div class="step-dist">${s.dist>0?'~'+s.dist+'m':''}</div>
+      </div>
+    </div>`).join('');
+
+  document.getElementById('rp').classList.add('open');
+  document.getElementById('navFrom').classList.add('show');
+  showToast('🧭 Route found – '+steps.length+' steps');
+}
+
+function closeRoute(){
+  document.getElementById('rp').classList.remove('open');
+  document.getElementById('navFrom').classList.remove('show');
+  if(routeLayer){
+    if(routeLayer._animLine) map.removeLayer(routeLayer._animLine);
+    map.removeLayer(routeLayer); routeLayer=null;
+  }
+}
+
+// ══════════════════════════════════════
+// MAP LAYERS
+// ══════════════════════════════════════
+function setLayer(type){
+  [streetTile,satTile].forEach(t=>map.removeLayer(t));
+  (type==='sat'?satTile:streetTile).addTo(map);
+  curLayer=type;
+  document.getElementById('bSt').classList.toggle('on',type==='street');
+  document.getElementById('bSa').classList.toggle('on',type==='sat');
+  showToast(type==='sat'?'🛰 Satellite view':'🗺 Street view');
+}
+
+function toggle3D(){
+  is3D=!is3D;
+  document.getElementById('b3d').classList.toggle('on',is3D);
+  const m=document.getElementById('map');
+  m.style.transition='transform .5s ease';
+  m.style.transform=is3D?'perspective(1100px) rotateX(16deg) scale(1.06)':'';
+  m.style.transformOrigin='bottom center';
+  showToast(is3D?'⬛ 3D tilt on':'⬛ 3D off');
+}
+
+// ══════════════════════════════════════
+// GEOLOCATION
+// ══════════════════════════════════════
+function locateUser(){
+  showToast('📡 Finding location…');
+  if(!navigator.geolocation){showToast('⚠️ Not supported');return}
+  navigator.geolocation.getCurrentPosition(pos=>{
+    const {latitude:lat,longitude:lng}=pos.coords;
+    if(userMark) map.removeLayer(userMark);
+    userMark=L.marker([lat,lng],{icon:L.divIcon({
+      html:`<div style="position:relative;width:14px;height:14px">
+        <div style="width:14px;height:14px;background:#d32f2f;border-radius:50%;border:2.5px solid #fff;box-shadow:0 0 0 0 rgba(211,47,47,.4);animation:uPulse 1.8s infinite"></div></div>
+        <style>@keyframes uPulse{0%{box-shadow:0 0 0 0 rgba(211,47,47,.4)}70%{box-shadow:0 0 0 12px rgba(211,47,47,0)}100%{box-shadow:0 0 0 0 rgba(211,47,47,0)}}</style>`,
+      className:'',iconSize:[14,14],iconAnchor:[7,7]
+    })}).addTo(map).bindPopup('📍 You are here');
+    map.setView([lat,lng],18);
+    showToast('✅ Location found!');
+  },()=>{map.setView(CENTER,17);showToast('📍 Showing VGU campus')});
+}
+
+function fitCampus(){map.setView(CENTER,17);if(is3D)toggle3D()}
+
+// ══════════════════════════════════════
+// VOICE SEARCH
+// ══════════════════════════════════════
+let recog=null;
+function startVoice(){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){showToast('⚠️ Voice not supported');return}
+  document.getElementById('vm').classList.add('show');
+  document.getElementById('vBtn').classList.add('on');
+  document.getElementById('vmH').textContent='';
+  recog=new SR();recog.lang='en-IN';recog.interimResults=true;
+  recog.onresult=e=>{
+    const h=e.results[0][0].transcript;
+    document.getElementById('vmH').textContent='"'+h+'"';
+    if(e.results[0].isFinal){
+      stopVoice();
+      const q=h.toLowerCase();
+      const found=LOCS.find(l=>l.name.toLowerCase().includes(q)||q.includes(l.name.toLowerCase().split(' ')[0]));
+      if(found){map.setView([found.lat,found.lng],19);showDetail(found);showToast('✅ Found: '+found.name)}
+      else{si.value=h;cb.style.display='block';si.dispatchEvent(new Event('input'));showToast('🔍 Searching: '+h)}
+    }
+  };
+  recog.onerror=stopVoice; recog.onend=stopVoice; recog.start();
+}
+function stopVoice(){
+  if(recog){try{recog.stop()}catch(e){}recog=null}
+  document.getElementById('vm').classList.remove('show');
+  document.getElementById('vBtn').classList.remove('on');
+}
+
+// ══════════════════════════════════════
+// SHARE
+// ══════════════════════════════════════
+function shareLocation(){
+  if(!selLoc) return;
+  const url=`https://www.google.com/maps?q=${selLoc.lat},${selLoc.lng}&z=19`;
+  navigator.clipboard.writeText(url).then(()=>showToast('📋 Google Maps link copied!')).catch(()=>showToast('Link: '+url));
+}
+
+// ══════════════════════════════════════
+// SIDEBAR & MISC
+// ══════════════════════════════════════
+function toggleSB(){document.getElementById('sb').classList.toggle('open')}
+map.on('click',()=>{document.getElementById('dp').classList.remove('open');document.getElementById('sb').classList.remove('open')});
+
+let toastT;
+function showToast(msg){
+  const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');
+  clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2800);
+}
+
+// SPLASH HIDE
+setTimeout(()=>document.getElementById('splash').classList.add('hide'),2500);
+</script>
+</body>
+</html>
